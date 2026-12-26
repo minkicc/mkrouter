@@ -496,6 +496,26 @@ func normalizeCooldownReason(reason, lastError string) string {
 	return reason
 }
 
+// ResetHealth clears the transient health state for a channel. Configuration
+// and request statistics are left untouched. An enabled channel becomes
+// unknown and is eligible for an immediate background health check.
+func (e *Engine) ResetHealth(id string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	rt, ok := e.runtimes[id]
+	if !ok {
+		return false
+	}
+	rt.health = healthState{
+		status:    StatusUnknown,
+		nextCheck: time.Now(),
+	}
+	if !rt.channel.IsEnabled() {
+		rt.health.status = StatusDisabled
+	}
+	return true
+}
+
 // cooldownDuration returns the cooldown window for the nth consecutive
 // failure: 60s for the first, 5m for the second, and 15m from the third on.
 func cooldownDuration(consecutive int) time.Duration {
@@ -543,9 +563,9 @@ func (e *Engine) State() []ChannelState {
 			ConsecutiveFailures:  rt.health.consecutiveFailures,
 			ConsecutiveSuccesses: rt.health.consecutiveSuccesses,
 			LastStatusCode:       rt.health.lastStatusCode,
-			LastChecked:          rt.health.lastChecked.Unix(),
+			LastChecked:          unixOrZero(rt.health.lastChecked),
 			LastError:            rt.health.lastError,
-			CooldownUntil:        cooldownUntilUnix(rt.health.cooldownUntil),
+			CooldownUntil:        unixOrZero(rt.health.cooldownUntil),
 			CooldownCount:        rt.health.consecutiveCooldowns,
 			CooldownDuration:     int64(cooldownDuration(rt.health.consecutiveCooldowns) / time.Second),
 			CooldownReason:       activeCooldownReason(rt.health),
@@ -660,7 +680,7 @@ func (rt *channelRuntime) coolingDown(now time.Time) bool {
 	return !rt.health.cooldownUntil.IsZero() && now.Before(rt.health.cooldownUntil)
 }
 
-func cooldownUntilUnix(t time.Time) int64 {
+func unixOrZero(t time.Time) int64 {
 	if t.IsZero() {
 		return 0
 	}

@@ -198,6 +198,46 @@ func TestCooldownMarksChannelUnhealthy(t *testing.T) {
 	t.Fatal("channel a not found")
 }
 
+func TestResetHealthClearsTransientState(t *testing.T) {
+	cfg := testConfig(
+		config.Channel{ID: "a", BaseURL: "https://a.example.com", Models: []string{"gpt-4"}},
+	)
+	eng, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eng.RecordAttempt("a", 500, nil, 25*time.Millisecond)
+	eng.CooldownWithReason("a", "upstream returned status 500")
+	if !eng.ResetHealth("a") {
+		t.Fatal("ResetHealth should find channel a")
+	}
+
+	states := eng.State()
+	if len(states) != 1 {
+		t.Fatalf("state count = %d, want 1", len(states))
+	}
+	st := states[0]
+	if st.Status != StatusUnknown {
+		t.Fatalf("status = %q, want unknown", st.Status)
+	}
+	if st.ResponseTimeMS != 0 || st.ConsecutiveFailures != 0 || st.ConsecutiveSuccesses != 0 ||
+		st.LastStatusCode != 0 || st.LastChecked != 0 || st.LastError != "" ||
+		st.CooldownUntil != 0 || st.CooldownCount != 0 || st.CooldownReason != "" {
+		t.Fatalf("transient health state was not cleared: %+v", st)
+	}
+}
+
+func TestResetHealthReturnsFalseForUnknownChannel(t *testing.T) {
+	eng, err := New(config.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if eng.ResetHealth("missing") {
+		t.Fatal("ResetHealth should return false for an unknown channel")
+	}
+}
+
 func TestHealthCheckSuccessDoesNotResetCooldown(t *testing.T) {
 	cfg := testConfig(
 		config.Channel{ID: "a", BaseURL: "https://a.example.com", Models: []string{"gpt-4"}},

@@ -12,6 +12,7 @@ MKRouter 的 Go 核心进程，负责 OpenAI 兼容代理、路由、健康检�
 - `/api/config`
 - `/api/reload`
 - `/api/check`
+- `/api/reset_health/{id}`
 - `/api/usage`
 
 ## 构建

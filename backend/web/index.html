@@ -151,7 +151,7 @@
           <td>${esc((ch.models || []).join(', '))}</td>
           <td>${ch.api_key_set ? '已设置' : '未设置'}</td>
           <td class="muted">${esc(ch.last_error || '-')}</td>
-          <td><button data-id="${esc(ch.id)}" class="check-one">检测</button></td>
+          <td><div class="flex"><button data-id="${esc(ch.id)}" class="check-one">检测</button><button data-id="${esc(ch.id)}" class="reset-health-one">重置健康状态</button></div></td>
         </tr>`;
       }).join('');
 
@@ -159,6 +159,12 @@
         btn.addEventListener('click', async () => {
           await fetch(`/api/check/${encodeURIComponent(btn.dataset.id)}`, { method: 'POST' });
           setTimeout(refreshState, 700);
+        });
+      });
+      document.querySelectorAll('.reset-health-one').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          await fetch(`/api/reset_health/${encodeURIComponent(btn.dataset.id)}`, { method: 'POST' });
+          refreshState();
         });
       });
 

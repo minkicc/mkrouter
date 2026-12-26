@@ -1069,3 +1069,31 @@ func TestUsageStoreNotifiesSubscribers(t *testing.T) {
 		t.Fatal("usage subscriber was not notified")
 	}
 }
+
+func TestHandleResetHealth(t *testing.T) {
+	cfg := config.Default()
+	cfg.Channels = []config.Channel{{ID: "#1", BaseURL: "https://example.com", Models: []string{"gpt-4"}}}
+	eng, err := engine.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng.Cooldown("#1")
+	srv := &Server{engine: eng, ui: http.NotFoundHandler()}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/reset_health/%231", nil)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if got := eng.State()[0].Status; got != engine.StatusUnknown {
+		t.Fatalf("status after reset = %q, want unknown", got)
+	}
+
+	missingReq := httptest.NewRequest(http.MethodPost, "/api/reset_health/missing", nil)
+	missingRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(missingRec, missingReq)
+	if missingRec.Code != http.StatusNotFound {
+		t.Fatalf("missing status = %d, want %d", missingRec.Code, http.StatusNotFound)
+	}
+}

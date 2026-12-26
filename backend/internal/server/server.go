@@ -164,6 +164,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/reload", s.handleReload)
 	mux.HandleFunc("POST /api/check", s.handleCheckAll)
 	mux.HandleFunc("POST /api/check/{id}", s.handleCheckOne)
+	mux.HandleFunc("POST /api/reset_health/{id}", s.handleResetHealth)
 	mux.HandleFunc("GET /api/codex/status", s.handleCodexStatus)
 	mux.HandleFunc("POST /api/codex/sync", s.handleCodexSync)
 	mux.HandleFunc("POST /api/codex/switch", s.handleCodexSwitch)
@@ -888,6 +889,15 @@ func (s *Server) handleCheckOne(w http.ResponseWriter, r *http.Request) {
 	}
 	s.engine.CheckNow(id)
 	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true})
+}
+
+func (s *Server) handleResetHealth(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !s.engine.ResetHealth(id) {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": "channel not found"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func codexHomeFromRequest(r *http.Request) string {

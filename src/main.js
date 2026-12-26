@@ -165,6 +165,7 @@ function channelRowHtml(entry, stateMap) {
           <span class="action-menu" popover="auto" data-channel-menu="${index}">
             <button type="button" data-action="edit-channel" data-index="${index}">${esc(t("actions.edit"))}</button>
             <button type="button" data-action="toggle-channel" data-index="${index}">${esc(t(enabled ? "actions.disable" : "actions.enable"))}</button>
+            <button type="button" data-action="reset-channel-health" data-index="${index}" data-id="${esc(ch.id)}">${esc(t("channels.resetHealth"))}</button>
             <button type="button" class="danger" data-action="delete-channel" data-index="${index}">${esc(t("actions.delete"))}</button>
           </span>
         </span>
@@ -1467,6 +1468,25 @@ async function handleAction(action, target) {
     config.channels[index].enabled = !(config.channels[index].enabled !== false);
     await saveConfig();
     return refresh();
+  }
+  if (action === "reset-channel-health") {
+    document.querySelector(`[data-channel-menu="${index}"]`)?.hidePopover();
+    try {
+      const channelID = id || config.channels[index]?.id || "";
+      const res = await fetch(`${baseUrl}/api/reset_health/${encodeURIComponent(channelID)}`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast(t("channels.healthResetFailed", { error: data.error || res.status }));
+        return;
+      }
+      toast(t("channels.healthReset"));
+      await refresh();
+    } catch {
+      toast(t("channels.healthResetFailed", { error: t("common.routerUnavailable") }));
+    }
+    return;
   }
   if (action === "delete-channel") {
     document.querySelector(`[data-channel-menu="${index}"]`)?.hidePopover();
